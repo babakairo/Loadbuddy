@@ -1,0 +1,21 @@
+{
+  "name": "loadbuddy",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:api": "yarn workspace @loadbuddy/api dev",
+    "dev:web": "yarn workspace @loadbuddy/web dev",
+    "dev": "concurrently \"yarn dev:api\" \"yarn dev:web\"",
+    "build:api": "yarn workspace @loadbuddy/api build",
+    "build:web": "yarn workspace @loadbuddy/web build",
+    "db:migrate": "yarn workspace @loadbuddy/api db:migrate",
+    "db:seed": "yarn workspace @loadbuddy/api db:seed",
+    "db:studio": "yarn workspace @loadbuddy/api db:studio"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

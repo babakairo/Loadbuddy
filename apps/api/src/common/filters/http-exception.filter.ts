@@ -35,12 +35,19 @@ export class HttpExceptionFilter implements ExceptionFilter {
           message = 'Validation failed';
         }
       }
-    } else if (exception instanceof Error) {
-      message = exception.message;
     }
+    // Non-HttpException errors keep status 500 and a generic message — never
+    // surface internal details (Prisma codes, constraint names) to the client.
 
     if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
-      this.logger.error(`${request.method} ${request.url}`, exception instanceof Error ? exception.stack : String(exception));
+      if (!(exception instanceof HttpException)) {
+        message = 'An unexpected error occurred. Please try again.';
+      }
+      // Full detail is logged server-side only.
+      this.logger.error(
+        `${request.method} ${request.url} - ${exception instanceof Error ? exception.message : String(exception)}`,
+        exception instanceof Error ? exception.stack : undefined,
+      );
     }
 
     response.status(status).json({

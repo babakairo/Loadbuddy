@@ -34,4 +34,33 @@ export class RegisterDto {
   @ApiProperty({ enum: Role, example: Role.SHIPPER })
   @IsEnum(Role, { message: 'Role must be SHIPPER, TRANSPORTER, or ADMIN' })
   role: Role;
+
+  // ── Optional marketplace profile (sent by the live-mode registration form) ──
+
+  @ApiPropertyOptional({ example: '+263771234567' })
+  @IsOptional()
+  @Matches(/^\+263[0-9]{9}$/, {
+    message: 'WhatsApp must be a valid Zimbabwe number (+263XXXXXXXXX)',
+  })
+  whatsapp?: string;
+
+  @ApiPropertyOptional({ example: 'Harare' })
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @ApiPropertyOptional({ example: 'Retailer / trader' })
+  @IsOptional()
+  @IsString()
+  businessType?: string;
+
+  @ApiPropertyOptional({ example: '1' })
+  @IsOptional()
+  @IsString()
+  vehicleCount?: string;
+
+  @ApiPropertyOptional({ example: 'Harare ↔ Bulawayo' })
+  @IsOptional()
+  @IsString()
+  primaryRoute?: string;
 }

@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { WaitlistService } from '../waitlist/waitlist.service';
 
 @Injectable()
 export class AuthService {
@@ -17,6 +18,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
+    private readonly waitlist: WaitlistService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -48,6 +50,11 @@ export class AuthService {
         firstName: dto.firstName,
         lastName: dto.lastName,
         phone: dto.phone,
+        whatsapp: dto.whatsapp,
+        city: dto.city,
+        businessType: dto.businessType,
+        vehicleCount: dto.vehicleCount,
+        primaryRoute: dto.primaryRoute,
         role: dto.role,
       },
       select: {
@@ -64,6 +71,11 @@ export class AuthService {
     const tokens = await this.generateTokens(user.id, user.email, user.role);
 
     await this.saveRefreshToken(user.id, tokens.refreshToken);
+
+    // If this person was on the waitlist, close the loop (lead → user).
+    if (dto.whatsapp) {
+      await this.waitlist.markConvertedIfPresent(dto.whatsapp, user.id);
+    }
 
     return {
       user,

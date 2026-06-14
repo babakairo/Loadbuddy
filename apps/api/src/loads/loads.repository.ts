@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { LoadStatus, Prisma } from '@prisma/client';
+import { LoadStatus, Role, BidStatus, Prisma } from '@prisma/client';
 import { CreateLoadDto } from './dto/create-load.dto';
 import { FilterLoadsDto } from './dto/filter-loads.dto';
 
@@ -162,6 +162,96 @@ export class LoadsRepository {
     });
   }
 
+  /**
+   * Role-scoped single-load view for GET /loads/:id (and the status-update
+   * response). Transporters only ever see their own bid and never the shipper's
+   * email/phone; shippers (owners) and admins see everything.
+   */
+  async findByIdScoped(id: string, callerId: string, callerRole: Role) {
+    const isTransporter = callerRole === Role.TRANSPORTER;
+
+    return this.prisma.load.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        pickupCity: true,
+        deliveryCity: true,
+        tonnage: true,
+        description: true,
+        cargoType: true,
+        budget: true,
+        pickupDate: true,
+        deliveryDeadline: true,
+        status: true,
+        assignedBidId: true,
+        contactPhone: true,
+        notes: true,
+        createdAt: true,
+        updatedAt: true,
+        // Shipper PII (email/phone) withheld from transporters
+        shipper: {
+          select: isTransporter
+            ? { id: true, firstName: true, lastName: true }
+            : { id: true, firstName: true, lastName: true, email: true, phone: true },
+        },
+        _count: { select: { bids: true } },
+        // Transporters only see their own bid; shippers/admins see all bids
+        bids: {
+          where: isTransporter ? { transporterId: callerId } : {},
+          select: {
+            id: true,
+            proposedPrice: true,
+            proposedPickupDate: true,
+            note: true,
+            status: true,
+            createdAt: true,
+            transporterId: true,
+            transporter: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                transporterProfile: {
+                  select: {
+                    companyName: true,
+                    vehicleType: true,
+                    vehicleCapacity: true,
+                    isVerified: true,
+                    rating: true,
+                    ratingCount: true,
+                    totalDeliveries: true,
+                  },
+                },
+              },
+            },
+          },
+          orderBy: { proposedPrice: 'asc' },
+        },
+        statusHistory: {
+          select: {
+            id: true,
+            fromStatus: true,
+            toStatus: true,
+            notes: true,
+            createdAt: true,
+            changedBy: {
+              select: { id: true, firstName: true, lastName: true, role: true },
+            },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+  }
+
+  /** The single ACCEPTED bid on a load, if any — used for ownership checks. */
+  async findAssignedBid(loadId: string) {
+    return this.prisma.bid.findFirst({
+      where: { loadId, status: BidStatus.ACCEPTED },
+      select: { id: true, transporterId: true, loadId: true },
+    });
+  }
+
   async updateStatus(id: string, status: LoadStatus, assignedBidId?: string) {
     return this.prisma.load.update({
       where: { id },
@@ -207,3 +297,8 @@ export class LoadsRepository {
     };
   }
 }
+
+/** Strongly-typed shape returned by the role-scoped single-load query. */
+export type LoadWithScopedBids = NonNullable<
+  Awaited<ReturnType<LoadsRepository['findByIdScoped']>>
+>;

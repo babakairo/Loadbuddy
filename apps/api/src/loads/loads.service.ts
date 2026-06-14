@@ -4,7 +4,7 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
-import { LoadStatus, BidStatus } from '@prisma/client';
+import { LoadStatus, BidStatus, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoadsRepository } from './loads.repository';
 import { CreateLoadDto } from './dto/create-load.dto';
@@ -64,8 +64,8 @@ export class LoadsService {
     return this.loadsRepo.findByShipper(shipperId, filters);
   }
 
-  async getLoadById(id: string, requesterId?: string) {
-    const load = await this.loadsRepo.findById(id);
+  async getLoadById(id: string, callerId: string, callerRole: Role) {
+    const load = await this.loadsRepo.findByIdScoped(id, callerId, callerRole);
     if (!load) throw new NotFoundException(`Load #${id} not found`);
     return load;
   }
@@ -118,9 +118,23 @@ export class LoadsService {
     return this.loadsRepo.findById(loadId);
   }
 
-  async updateLoadStatus(loadId: string, newStatus: LoadStatus, userId: string, notes?: string) {
+  async updateLoadStatus(
+    loadId: string,
+    newStatus: LoadStatus,
+    callerId: string,
+    callerRole: Role,
+    notes?: string,
+  ) {
     const load = await this.loadsRepo.findById(loadId);
     if (!load) throw new NotFoundException('Load not found');
+
+    // IDOR guard: a transporter may only progress a load they are assigned to.
+    if (callerRole === Role.TRANSPORTER) {
+      const assignedBid = await this.loadsRepo.findAssignedBid(load.id);
+      if (!assignedBid || assignedBid.transporterId !== callerId) {
+        throw new ForbiddenException('You are not the assigned transporter for this load');
+      }
+    }
 
     const currentStatus = load.status as LoadStatus;
     const allowedNext = VALID_TRANSITIONS[currentStatus] || [];
@@ -136,11 +150,11 @@ export class LoadsService {
       loadId,
       fromStatus: currentStatus,
       toStatus: newStatus,
-      changedById: userId,
+      changedById: callerId,
       notes,
     });
 
-    return this.loadsRepo.findById(loadId);
+    return this.loadsRepo.findByIdScoped(loadId, callerId, callerRole);
   }
 
   async cancelLoad(loadId: string, shipperId: string) {

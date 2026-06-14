@@ -66,8 +66,12 @@ export class LoadsController {
   @Get(':id')
   @ApiOperation({ summary: 'Get load details with bids' })
   @ApiParam({ name: 'id', description: 'Load ID' })
-  getLoad(@Param('id') id: string, @CurrentUser('id') userId: string) {
-    return this.loadsService.getLoadById(id, userId);
+  getLoad(
+    @Param('id') id: string,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('role') role: Role,
+  ) {
+    return this.loadsService.getLoadById(id, userId, role);
   }
 
   // ── Shipper: Accept a bid ───────────────────────────────────
@@ -89,9 +93,10 @@ export class LoadsController {
   updateStatus(
     @Param('id') loadId: string,
     @CurrentUser('id') userId: string,
+    @CurrentUser('role') role: Role,
     @Body() body: { status: LoadStatus; notes?: string },
   ) {
-    return this.loadsService.updateLoadStatus(loadId, body.status, userId, body.notes);
+    return this.loadsService.updateLoadStatus(loadId, body.status, userId, role, body.notes);
   }
 
   // ── Shipper: Cancel load ────────────────────────────────────

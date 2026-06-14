@@ -40,6 +40,11 @@ const ZIMBABWE_ROUTES = [
 ];
 
 async function main() {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('SEED BLOCKED: cannot run seed in production');
+    process.exit(1);
+  }
+
   console.log('🌱 Seeding Loadbuddy database...');
 
   // ── Routes ─────────────────────────────────────────────────

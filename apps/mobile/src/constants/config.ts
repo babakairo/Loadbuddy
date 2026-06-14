@@ -1,10 +1,18 @@
-import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
-// On Android emulator, localhost = 10.0.2.2 (host machine)
-// On iOS simulator, localhost works directly
-// On physical device, replace with your machine's actual LAN IP e.g. 192.168.1.x
-const LOCAL_HOST = Platform.OS === 'android' ? '10.0.2.2' : 'localhost';
+// Dynamically resolve the Metro bundler host — this is the PC's LAN IP when
+// running on a physical device (e.g. 192.168.0.114), or localhost on a simulator.
+// Falls back to 10.0.2.2 for Android emulator if hostUri is not available.
+const getDevHost = (): string => {
+  const hostUri = Constants.expoConfig?.hostUri ?? Constants.manifest2?.extra?.expoClient?.hostUri;
+  if (hostUri) {
+    // hostUri is like "192.168.0.114:8081" — strip the port
+    return hostUri.split(':')[0];
+  }
+  // Fallback: Android emulator uses 10.0.2.2 to reach host machine
+  return '10.0.2.2';
+};
 
 export const API_URL = __DEV__
-  ? `http://${LOCAL_HOST}:3001/api/v1`
+  ? `http://${getDevHost()}:3001/api/v1`
   : 'https://api.loadbuddy.co.zw/api/v1';

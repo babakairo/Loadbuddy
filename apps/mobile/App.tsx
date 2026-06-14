@@ -8,7 +8,7 @@ import { RootNavigator } from './src/navigation/RootNavigator';
 import { Colors } from './src/constants/colors';
 
 // Keep splash screen visible while we fetch resources
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,8 +21,7 @@ const queryClient = new QueryClient({
 
 export default function App() {
   useEffect(() => {
-    // Hide splash once the JS bundle is ready
-    SplashScreen.hideAsync();
+    SplashScreen.hideAsync().catch(() => {});
   }, []);
 
   return (

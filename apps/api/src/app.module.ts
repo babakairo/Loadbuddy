@@ -11,6 +11,8 @@ import { LoadsModule } from './loads/loads.module';
 import { BidsModule } from './bids/bids.module';
 import { AdminModule } from './admin/admin.module';
 import { TransporterModule } from './transporter/transporter.module';
+import { WaitlistModule } from './waitlist/waitlist.module';
+import { HealthModule } from './health/health.module';
 
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -36,6 +38,8 @@ import { ResponseInterceptor } from './common/interceptors/response.interceptor'
     BidsModule,
     AdminModule,
     TransporterModule,
+    WaitlistModule,
+    HealthModule,
   ],
   providers: [
     // Global rate limiting

@@ -83,37 +83,10 @@ export class LoadsService {
     if (!bid || bid.loadId !== loadId) throw new NotFoundException('Bid not found');
     if (bid.status !== BidStatus.PENDING) throw new BadRequestException('This bid is no longer pending');
 
-    // Atomic transaction: accept bid, reject others, update load
-    await this.prisma.$transaction(async (tx) => {
-      // Accept the selected bid
-      await tx.bid.update({
-        where: { id: bidId },
-        data: { status: BidStatus.ACCEPTED },
-      });
-
-      // Reject all other PENDING bids
-      await tx.bid.updateMany({
-        where: { loadId, id: { not: bidId }, status: BidStatus.PENDING },
-        data: { status: BidStatus.REJECTED },
-      });
-
-      // Update load status
-      await tx.load.update({
-        where: { id: loadId },
-        data: { status: LoadStatus.ASSIGNED, assignedBidId: bidId },
-      });
-
-      // Record history
-      await tx.loadStatusHistory.create({
-        data: {
-          loadId,
-          fromStatus: load.status as LoadStatus,
-          toStatus: LoadStatus.ASSIGNED,
-          changedById: shipperId,
-          notes: `Bid #${bidId} accepted`,
-        },
-      });
-    });
+    // Atomic accept: re-checks the load status inside the transaction, so two
+    // concurrent accepts can't both succeed (TOCTOU-safe). Throws 409 if the
+    // load was assigned by another request in the meantime.
+    await this.loadsRepo.acceptBidAtomic(loadId, bidId, shipperId);
 
     return this.loadsRepo.findById(loadId);
   }

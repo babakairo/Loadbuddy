@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoadStatus, Role, BidStatus, Prisma } from '@prisma/client';
 import { CreateLoadDto } from './dto/create-load.dto';
@@ -249,6 +249,50 @@ export class LoadsRepository {
     return this.prisma.bid.findFirst({
       where: { loadId, status: BidStatus.ACCEPTED },
       select: { id: true, transporterId: true, loadId: true },
+    });
+  }
+
+  /**
+   * Atomically accept a bid: re-read the load status inside the transaction and
+   * only proceed if it is still OPEN/BIDDING. A concurrent accept that lands
+   * first moves the load to ASSIGNED, so the loser's read fails the guard and
+   * the whole transaction rolls back (TOCTOU-safe).
+   */
+  async acceptBidAtomic(loadId: string, bidId: string, shipperId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const load = await tx.load.findUnique({
+        where: { id: loadId },
+        select: { status: true },
+      });
+      if (!load || (load.status !== LoadStatus.OPEN && load.status !== LoadStatus.BIDDING)) {
+        throw new ConflictException('This load has already been assigned to another transporter');
+      }
+
+      await tx.load.update({
+        where: { id: loadId },
+        data: { status: LoadStatus.ASSIGNED, assignedBidId: bidId },
+      });
+
+      await tx.bid.update({
+        where: { id: bidId },
+        data: { status: BidStatus.ACCEPTED },
+      });
+
+      // Reject all other pending bids on this load
+      await tx.bid.updateMany({
+        where: { loadId, id: { not: bidId }, status: BidStatus.PENDING },
+        data: { status: BidStatus.REJECTED },
+      });
+
+      await tx.loadStatusHistory.create({
+        data: {
+          loadId,
+          fromStatus: load.status,
+          toStatus: LoadStatus.ASSIGNED,
+          changedById: shipperId,
+          notes: `Bid #${bidId} accepted`,
+        },
+      });
     });
   }
 

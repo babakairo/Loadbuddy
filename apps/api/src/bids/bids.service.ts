@@ -18,15 +18,14 @@ export class BidsService {
   ) {}
 
   async submitBid(loadId: string, transporterId: string, dto: CreateBidDto) {
-    // Fetch the load
+    // Friendly pre-checks for the common (non-concurrent) case.
     const load = await this.prisma.load.findUnique({
       where: { id: loadId },
-      select: { id: true, status: true, shipperId: true, budget: true, pickupDate: true },
+      select: { id: true, status: true, shipperId: true },
     });
 
     if (!load) throw new NotFoundException('Load not found');
 
-    // Only bid on OPEN or BIDDING loads
     if (load.status !== LoadStatus.OPEN && load.status !== LoadStatus.BIDDING) {
       throw new BadRequestException(`Cannot bid on a load with status: ${load.status}`);
     }
@@ -36,34 +35,13 @@ export class BidsService {
       throw new ForbiddenException('You cannot bid on your own load');
     }
 
-    // Check duplicate bid
     const alreadyBid = await this.bidsRepo.existsByTransporterAndLoad(transporterId, loadId);
     if (alreadyBid) {
       throw new ConflictException('You have already submitted a bid on this load. Withdraw it first.');
     }
 
-    const bid = await this.bidsRepo.create(loadId, transporterId, dto);
-
-    // If this is the first bid, transition load from OPEN → BIDDING
-    if (load.status === LoadStatus.OPEN) {
-      await this.prisma.$transaction(async (tx) => {
-        await tx.load.update({
-          where: { id: loadId },
-          data: { status: LoadStatus.BIDDING },
-        });
-        await tx.loadStatusHistory.create({
-          data: {
-            loadId,
-            fromStatus: LoadStatus.OPEN,
-            toStatus: LoadStatus.BIDDING,
-            changedById: transporterId,
-            notes: 'First bid received',
-          },
-        });
-      });
-    }
-
-    return bid;
+    // Atomic insert + first-bid OPEN→BIDDING flip (guards against the TOCTOU race).
+    return this.bidsRepo.placeBidAtomic(loadId, transporterId, dto);
   }
 
   async getLoadBids(loadId: string) {

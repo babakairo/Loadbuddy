@@ -170,7 +170,7 @@ export class LoadsRepository {
   async findByIdScoped(id: string, callerId: string, callerRole: Role) {
     const isTransporter = callerRole === Role.TRANSPORTER;
 
-    return this.prisma.load.findUnique({
+    const load = await this.prisma.load.findUnique({
       where: { id },
       select: {
         id: true,
@@ -242,6 +242,20 @@ export class LoadsRepository {
         },
       },
     });
+
+    if (!load) return null;
+
+    // Withhold the shipper's pickup contact number from transporters until they
+    // are the assigned transporter (their own bid has been accepted → load ASSIGNED).
+    const isAssignedTransporter =
+      load.assignedBidId !== null &&
+      load.bids.some((b) => b.id === load.assignedBidId && b.status === BidStatus.ACCEPTED);
+    const includeContactPhone = callerRole !== Role.TRANSPORTER || isAssignedTransporter;
+
+    return {
+      ...load,
+      contactPhone: includeContactPhone ? load.contactPhone : null,
+    };
   }
 
   /** The single ACCEPTED bid on a load, if any — used for ownership checks. */

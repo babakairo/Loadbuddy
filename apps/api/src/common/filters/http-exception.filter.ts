@@ -19,7 +19,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'Internal server error';
-    let errors: any = undefined;
+    let errors: string[] | undefined = undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -27,12 +27,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
       if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
-      } else if (typeof exceptionResponse === 'object') {
-        const res = exceptionResponse as any;
-        message = res.message || message;
+      } else if (exceptionResponse !== null && typeof exceptionResponse === 'object') {
+        const res = exceptionResponse as { message?: string | string[] };
         if (Array.isArray(res.message)) {
           errors = res.message;
           message = 'Validation failed';
+        } else if (typeof res.message === 'string') {
+          message = res.message;
         }
       }
     }

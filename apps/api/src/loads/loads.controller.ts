@@ -11,11 +11,12 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
-import { Role, LoadStatus } from '@prisma/client';
+import { Role } from '@prisma/client';
 
 import { LoadsService } from './loads.service';
 import { CreateLoadDto } from './dto/create-load.dto';
 import { FilterLoadsDto } from './dto/filter-loads.dto';
+import { UpdateLoadStatusDto } from './dto/update-load-status.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 
@@ -94,9 +95,9 @@ export class LoadsController {
     @Param('id') loadId: string,
     @CurrentUser('id') userId: string,
     @CurrentUser('role') role: Role,
-    @Body() body: { status: LoadStatus; notes?: string },
+    @Body() dto: UpdateLoadStatusDto,
   ) {
-    return this.loadsService.updateLoadStatus(loadId, body.status, userId, role, body.notes);
+    return this.loadsService.updateLoadStatus(loadId, dto.status, userId, role, dto.notes);
   }
 
   // ── Shipper: Cancel load ────────────────────────────────────
